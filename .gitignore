@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+data/
+*.db
+docker-pull.log
+docker-pull.err
+build.log

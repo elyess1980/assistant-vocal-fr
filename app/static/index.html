@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assistante Vocale — Standard IA français</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">☎</div>
+      <div>
+        <h1 id="business-name">Assistante Vocale</h1>
+        <p id="business-sub" class="muted">Standard téléphonique IA · 100 % local et gratuit</p>
+      </div>
+    </div>
+    <span id="status" class="pill pill-wait">Démarrage…</span>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="call" class="active">📞 Appel de test</button>
+    <button data-tab="appointments">📅 Rendez-vous <span id="badge-appt" class="badge hidden">0</span></button>
+    <button data-tab="messages">✉️ Messages <span id="badge-msg" class="badge hidden">0</span></button>
+    <button data-tab="calls">🕘 Appels</button>
+    <button data-tab="settings">⚙️ Paramètres</button>
+  </nav>
+
+  <main>
+    <section id="tab-call" class="tab active">
+      <div class="call-wrap">
+        <div id="start-panel" class="card start-panel">
+          <h2>Appel de test</h2>
+          <p>Parlez à l'assistante vocale comme si vous appeliez l'entreprise. Tout reste sur votre ordinateur : reconnaissance vocale, IA et voix fonctionnent en local, sans API payante.</p>
+          <ol class="steps">
+            <li>Cliquez sur « Démarrer un appel de test ».</li>
+            <li>Autorisez le microphone si le navigateur le demande.</li>
+            <li>Dites par exemple : « Bonjour, je voudrais un rendez-vous demain à 10 heures ».</li>
+            <li>Ou cliquez sur un exemple pour l'envoyer par écrit :</li>
+          </ol>
+          <div class="chips">
+            <button class="chip" data-example="Bonjour, quels sont vos horaires ?">Quels sont vos horaires ?</button>
+            <button class="chip" data-example="Combien coûte un détartrage ?">Combien coûte un détartrage ?</button>
+            <button class="chip" data-example="Je voudrais un rendez-vous pour une consultation demain à 10 heures">Prendre un rendez-vous</button>
+            <button class="chip" data-example="Je voudrais laisser un message">Laisser un message</button>
+          </div>
+          <button id="btn-start" class="btn btn-primary btn-lg">📞 Démarrer un appel de test</button>
+        </div>
+
+        <div id="call-panel" class="card call-panel hidden">
+          <div class="call-head">
+            <div>
+              <strong>Appel en cours</strong>
+              <span id="call-id-label" class="muted"></span>
+            </div>
+            <button id="btn-hangup" class="btn btn-danger">Raccrocher</button>
+          </div>
+          <div id="chat" class="chat" aria-live="polite"></div>
+          <div class="composer">
+            <button id="btn-talk" class="btn btn-mic" title="Cliquez pour parler, puis à nouveau pour envoyer">🎤 Parler</button>
+            <input id="txt-input" type="text" placeholder="Ou écrivez votre message…" autocomplete="off">
+            <button id="btn-send" class="btn">Envoyer</button>
+          </div>
+          <p class="hint">Cliquez sur 🎤 Parler, dites votre phrase, puis cliquez à nouveau pour envoyer. Utilisez des écouteurs pour que la voix de l'assistante ne soit pas captée par le micro.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-appointments" class="tab">
+      <div class="card">
+        <div class="card-head">
+          <h2>Rendez-vous</h2>
+          <button class="btn btn-ghost" onclick="loadAppointments()">Actualiser</button>
+        </div>
+        <div id="appt-empty" class="empty hidden">Aucun rendez-vous pour le moment.</div>
+        <div class="table-wrap">
+          <table id="appt-table" class="hidden">
+            <thead><tr><th>Date</th><th>Heure</th><th>Nom</th><th>Téléphone</th><th>Motif</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-messages" class="tab">
+      <div class="card">
+        <div class="card-head">
+          <h2>Messages reçus</h2>
+          <button class="btn btn-ghost" onclick="loadMessages()">Actualiser</button>
+        </div>
+        <div id="msg-empty" class="empty hidden">Aucun message pour le moment.</div>
+        <div id="msg-list" class="msg-list"></div>
+      </div>
+    </section>
+
+    <section id="tab-calls" class="tab">
+      <div class="card">
+        <div class="card-head">
+          <h2>Historique des appels</h2>
+          <button class="btn btn-ghost" onclick="loadCalls()">Actualiser</button>
+        </div>
+        <div id="calls-empty" class="empty hidden">Aucun appel enregistré.</div>
+        <div id="calls-list" class="calls-list"></div>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="tab">
+      <div class="card">
+        <div class="card-head">
+          <h2>Paramètres de l'entreprise</h2>
+        </div>
+        <form id="settings-form" class="form">
+          <div class="grid2">
+            <label>Nom de l'entreprise
+              <input name="nom" type="text" required>
+            </label>
+            <label>Activité
+              <input name="activite" type="text" placeholder="Cabinet dentaire, coiffeur, plombier…">
+            </label>
+            <label>Adresse
+              <input name="adresse" type="text">
+            </label>
+            <label>Téléphone
+              <input name="telephone" type="text">
+            </label>
+            <label>Durée d'un rendez-vous (minutes)
+              <input name="duree_rdv" type="number" min="5" max="240" step="5">
+            </label>
+            <label>Services proposés (séparés par des virgules)
+              <input name="services" type="text" placeholder="Consultation, Détartrage, Blanchiment">
+            </label>
+          </div>
+          <label>Informations officielles (l'IA répond uniquement à partir de ce texte)
+            <textarea name="informations" rows="7"></textarea>
+          </label>
+          <fieldset class="hours">
+            <legend>Horaires d'ouverture</legend>
+            <p class="muted small">Exemple : <code>09:00-12:00, 14:00-18:00</code>. Laissez vide si fermé.</p>
+            <div class="hours-grid" id="hours-grid"></div>
+          </fieldset>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+            <span id="settings-saved" class="muted"></span>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
