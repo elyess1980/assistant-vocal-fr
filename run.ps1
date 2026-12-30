@@ -21,8 +21,8 @@ if (-not $dockerOk) {
     exit 1
 }
 
-Say "1/3 Construction de l'application (peut prendre plusieurs minutes la premiere fois)..."
-docker compose up -d --build
+Say "1/3 Demarrage de l'application (construction si necessaire, peut prendre plusieurs minutes la premiere fois)..."
+docker compose up -d
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Echec du demarrage. Verifiez que Docker Desktop est bien lance puis reessayez." -ForegroundColor Red
     Read-Host "Appuyez sur Entree pour fermer"
