@@ -2,11 +2,14 @@ import os
 import tempfile
 import threading
 from contextlib import asynccontextmanager
+import csv
+import io
+import secrets
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import agent, db, llm, stt, tts
 
@@ -15,6 +18,14 @@ STATIC_DIR = os.path.join(BASE_DIR, "static")
 
 
 _warm_done = threading.Event()
+ADMIN_API_KEY = os.getenv("ADMIN_API_KEY", "").strip()
+
+
+def require_admin(x_api_key: str | None = Header(default=None)):
+    if not ADMIN_API_KEY:
+        return
+    if not x_api_key or not secrets.compare_digest(x_api_key, ADMIN_API_KEY):
+        raise HTTPException(status_code=401, detail="Cle d'administration requise")
 
 
 @asynccontextmanager
@@ -40,7 +51,7 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 class ChatIn(BaseModel):
     session_id: str
-    text: str
+    text: str = Field(min_length=1, max_length=2000)
 
 
 class EndIn(BaseModel):
@@ -48,19 +59,19 @@ class EndIn(BaseModel):
 
 
 class SettingsIn(BaseModel):
-    nom: str = ""
-    activite: str = ""
-    adresse: str = ""
-    telephone: str = ""
-    services: str = ""
-    informations: str = ""
-    duree_rdv: int = 30
-    horaires: dict = {}
+    nom: str = Field(default="", max_length=120)
+    activite: str = Field(default="", max_length=120)
+    adresse: str = Field(default="", max_length=250)
+    telephone: str = Field(default="", max_length=40)
+    services: str = Field(default="", max_length=1000)
+    informations: str = Field(default="", max_length=20000)
+    duree_rdv: int = Field(default=30, ge=5, le=240)
+    horaires: dict = Field(default_factory=dict)
 
 
 @app.exception_handler(Exception)
 async def unhandled_exception(_request, exc):  # pragma: no cover
-    return JSONResponse(status_code=500, content={"detail": f"Erreur interne : {exc}"})
+    return JSONResponse(status_code=500, content={"detail": "Erreur interne"})
 
 
 @app.get("/")
@@ -135,44 +146,65 @@ def end(payload: EndIn):
     return {"ok": agent.end_session(payload.session_id)}
 
 
-@app.get("/api/calls")
+@app.get("/api/calls", dependencies=[Depends(require_admin)])
 def calls():
     return db.list_calls()
 
-
-@app.get("/api/appointments")
+@app.get("/api/appointments", dependencies=[Depends(require_admin)])
 def appointments():
     return db.list_appointments()
 
-
-@app.delete("/api/appointments/{appt_id}")
+@app.delete("/api/appointments/{appt_id}", dependencies=[Depends(require_admin)])
 def delete_appointment(appt_id: int):
     if not db.cancel_appointment(appt_id):
         raise HTTPException(status_code=404, detail="Rendez-vous introuvable")
     return {"ok": True}
 
 
-@app.get("/api/messages")
+@app.get("/api/messages", dependencies=[Depends(require_admin)])
 def messages():
     return db.list_messages()
 
-
-@app.post("/api/messages/{msg_id}/done")
+@app.post("/api/messages/{msg_id}/done", dependencies=[Depends(require_admin)])
 def message_done(msg_id: int):
     if not db.set_message_done(msg_id, True):
         raise HTTPException(status_code=404, detail="Message introuvable")
     return {"ok": True}
 
 
-@app.get("/api/settings")
+@app.get("/api/settings", dependencies=[Depends(require_admin)])
 def get_settings():
     return db.get_settings()
 
-
-@app.put("/api/settings")
+@app.put("/api/settings", dependencies=[Depends(require_admin)])
 def put_settings(payload: SettingsIn):
     data = payload.model_dump()
     horaires = data.get("horaires")
     if isinstance(horaires, dict):
         data["horaires"] = horaires
     return db.update_settings(data)
+
+
+def _csv_response(filename, columns, rows):
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=columns, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(rows)
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/api/appointments/export", dependencies=[Depends(require_admin)])
+def export_appointments():
+    columns = ["id", "date", "heure", "nom", "telephone", "service", "statut", "created_at"]
+    return _csv_response("rendez-vous.csv", columns, db.list_appointments())
+
+
+@app.get("/api/messages/export", dependencies=[Depends(require_admin)])
+def export_messages():
+    columns = ["id", "nom", "telephone", "contenu", "traite", "created_at"]
+    return _csv_response("messages.csv", columns, db.list_messages())

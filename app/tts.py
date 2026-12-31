@@ -7,9 +7,12 @@ import wave
 from functools import lru_cache
 
 try:
-    from piper import PiperVoice
+    from piper_tts import PiperVoice
 except ImportError:  # anciennes versions de piper-tts
-    from piper.voice import PiperVoice
+    try:
+        from piper import PiperVoice
+    except ImportError:
+        from piper.voice import PiperVoice
 
 VOICE_PATH = os.getenv("PIPER_VOICE", "/app/voices/fr_FR-siwis-medium.onnx")
 
@@ -75,6 +78,33 @@ def synth_data_uri_parts(text):
         if uri:
             uris.append(uri)
     return uris
+
+
+@lru_cache(maxsize=128)
+def synth_merged_data_uri(text):
+    """Concatene les phrases synthétisées en un seul WAV pour les passerelles."""
+    chunks = []
+    params = None
+    for part in split_sentences(text):
+        wav_bytes = synth_bytes(part)
+        if not wav_bytes:
+            continue
+        try:
+            with wave.open(io.BytesIO(wav_bytes), "rb") as wav:
+                if params is None:
+                    params = wav.getparams()
+                chunks.append(wav.readframes(wav.getnframes()))
+        except Exception:
+            continue
+    if not chunks or params is None:
+        return None
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as out:
+        out.setparams(params)
+        for chunk in chunks:
+            out.writeframesraw(chunk)
+        out.writeframes(b"")
+    return "data:audio/wav;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
 def warm():

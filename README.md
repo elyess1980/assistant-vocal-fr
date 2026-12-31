@@ -132,6 +132,10 @@ pytest tests/                # tests du parsing français (dates, heures, télé
 | GET / POST | `/api/messages[/{id}/done]` | Lister / marquer traité |
 | GET | `/api/calls` | Historique des appels |
 | GET / PUT | `/api/settings` | Lire / modifier les paramètres de l'entreprise |
+| GET | `/api/appointments/export` | Exporter les rendez-vous au format CSV |
+| GET | `/api/messages/export` | Exporter les messages au format CSV |
+
+Les routes de gestion (`/api/calls`, rendez-vous, messages et paramètres) peuvent être protégées avec `ADMIN_API_KEY` dans `.env`. Le navigateur demandera alors cette clé lors du premier accès administrateur.
 
 ## Réglages utiles
 

@@ -24,6 +24,7 @@
     <button data-tab="messages">✉️ Messages <span id="badge-msg" class="badge hidden">0</span></button>
     <button data-tab="calls">🕘 Appels</button>
     <button data-tab="settings">⚙️ Paramètres</button>
+    <button id="theme-toggle" type="button" title="Changer le thème">🌙</button>
   </nav>
 
   <main>
@@ -70,7 +71,10 @@
       <div class="card">
         <div class="card-head">
           <h2>Rendez-vous</h2>
-          <button class="btn btn-ghost" onclick="loadAppointments()">Actualiser</button>
+          <div class="card-actions">
+            <button class="btn btn-ghost" onclick="downloadCsv('/api/appointments/export','rendez-vous.csv').catch(e => toast(e.message,4500)">Exporter CSV</button>
+            <button class="btn btn-ghost" onclick="loadAppointments()">Actualiser</button>
+          </div>
         </div>
         <div id="appt-empty" class="empty hidden">Aucun rendez-vous pour le moment.</div>
         <div class="table-wrap">
@@ -86,7 +90,10 @@
       <div class="card">
         <div class="card-head">
           <h2>Messages reçus</h2>
-          <button class="btn btn-ghost" onclick="loadMessages()">Actualiser</button>
+          <div class="card-actions">
+            <button class="btn btn-ghost" onclick="downloadCsv('/api/messages/export','messages.csv').catch(e => toast(e.message,4500)">Exporter CSV</button>
+            <button class="btn btn-ghost" onclick="loadMessages()">Actualiser</button>
+          </div>
         </div>
         <div id="msg-empty" class="empty hidden">Aucun message pour le moment.</div>
         <div id="msg-list" class="msg-list"></div>

@@ -48,7 +48,7 @@ Appel entrant (SIP) ──► Asterisk
 ## Limites connues (à ce stade)
 
 - **Tour par tour** : pas de détection d'interruption quand l'assistante parle.
-- Seule la **première phrase** de chaque réponse est lue au téléphone (le champ `audio` de l'API) — voir la réunion des morceaux `audio_parts` comme prochaine étape.
+- La passerelle téléphonique concatène désormais `audio_merged` pour lire toutes les phrases dans un seul WAV.
 - La parole du client est limitée à ~30 s par tour (paramètre `Record`).
 - Si l'image Asterisk ne contient pas `curl`, installez-le dans le conteneur (`apt-get update && apt-get install -y curl`) ou utilisez une image dérivée.
 - L'audio téléphonique est en 8 kHz : la reconnaissance vocale reste correcte mais un peu moins précise qu'au micro du navigateur.

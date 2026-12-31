@@ -1,7 +1,7 @@
 import re
 import threading
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from difflib import SequenceMatcher
 
 from . import db, llm, parsing_fr as pf, tts
@@ -118,6 +118,7 @@ def new_session():
     session = {
         "id": sid,
         "call_id": call_id,
+        "_lock": threading.RLock(),
         "state": "idle",
         "draft": {},
         "pending": {},
@@ -130,25 +131,37 @@ def new_session():
     with _sessions_lock:
         SESSIONS[sid] = session
     db.update_call(call_id, session["history"], session["resume"], session["issue"])
-    return session, greeting, tts.synth_data_uri_parts(greeting)
+    parts = tts.synth_data_uri_parts(greeting)
+    return session, greeting, parts
 
 
 def get_session(sid):
     with _sessions_lock:
-        return SESSIONS.get(sid)
+        session = SESSIONS.get(sid)
+        if session is None:
+            return None
+        try:
+            created = datetime.strptime(session["created"], "%Y-%m-%d %H:%M:%S")
+            if datetime.now() - created > timedelta(hours=6):
+                SESSIONS.pop(sid, None)
+                return None
+        except (KeyError, ValueError, TypeError):
+            pass
+        return session
 
 
 def end_session(sid):
     session = get_session(sid)
     if not session:
         return False
-    if not session["ended"]:
-        session["ended"] = True
-        if session["issue"] == "en_cours":
-            session["issue"] = "termine"
-    db.update_call(
-        session["call_id"], session["history"], session["resume"], session["issue"], fin=_now()
-    )
+    with session["_lock"]:
+        if not session["ended"]:
+            session["ended"] = True
+            if session["issue"] == "en_cours":
+                session["issue"] = "termine"
+        db.update_call(
+            session["call_id"], session["history"], session["resume"], session["issue"], fin=_now()
+        )
     return True
 
 
@@ -158,10 +171,12 @@ def _respond(session, reply, action="aucune", issue=None):
         session["issue"] = issue
     db.update_call(session["call_id"], session["history"], session["resume"], session["issue"])
     audio_parts = tts.synth_data_uri_parts(reply)
+    merged_audio = tts.synth_merged_data_uri(reply)
     return {
         "reply": reply,
         "audio": audio_parts[0] if audio_parts else None,
         "audio_parts": audio_parts,
+        "audio_merged": merged_audio,
         "action": action,
         "ended": session["ended"],
         "state": session["state"],
@@ -813,28 +828,29 @@ def handle_text(sid, text):
     session = get_session(sid)
     if not session:
         return None
-    text = (text or "").strip()
-    if not text:
-        return _respond(session, "Je n'ai pas bien entendu, pouvez-vous répéter ?")
-    session["history"].append({"role": "user", "text": text, "time": _now()})
-    state = session["state"]
-    if state.startswith("rdv_"):
-        result = _handle_rdv(session, text)
-    elif state == "msg_offer":
-        if pf.parse_yes(text):
-            result = _start_message(session, "")
-        elif pf.parse_no(text):
-            session["state"] = "idle"
-            result = _respond(session, "Très bien. Puis-je vous aider pour autre chose ?")
+    with session["_lock"]:
+        text = (text or "").strip()
+        if not text:
+            return _respond(session, "Je n'ai pas bien entendu, pouvez-vous répéter ?")
+        session["history"].append({"role": "user", "text": text, "time": _now()})
+        state = session["state"]
+        if state.startswith("rdv_"):
+            result = _handle_rdv(session, text)
+        elif state == "msg_offer":
+            if pf.parse_yes(text):
+                result = _start_message(session, "")
+            elif pf.parse_no(text):
+                session["state"] = "idle"
+                result = _respond(session, "Très bien. Puis-je vous aider pour autre chose ?")
+            else:
+                session["state"] = "idle"
+                result = _handle_idle(session, text)
+        elif state.startswith("msg_"):
+            result = _handle_msg(session, text)
         else:
-            session["state"] = "idle"
             result = _handle_idle(session, text)
-    elif state.startswith("msg_"):
-        result = _handle_msg(session, text)
-    else:
-        result = _handle_idle(session, text)
-    if result.get("ended"):
-        db.update_call(
-            session["call_id"], session["history"], session["resume"], session["issue"], fin=_now()
-        )
-    return result
+        if result.get("ended"):
+            db.update_call(
+                session["call_id"], session["history"], session["resume"], session["issue"], fin=_now()
+            )
+        return result

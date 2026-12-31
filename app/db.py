@@ -75,6 +75,10 @@ CREATE TABLE IF NOT EXISTS calls (
     transcript TEXT DEFAULT '[]'
 );
 """
+UNIQUE_APPOINTMENT_INDEX = (
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_appointments_confirmed_slot "
+    "ON appointments(date, heure) WHERE statut = 'confirme'"
+)
 
 
 def _connect():
@@ -89,6 +93,13 @@ def _connect():
 def init_db():
     with _lock, closing(_connect()) as conn, conn:
         conn.executescript(SCHEMA)
+        conn.execute(
+            "DELETE FROM appointments "
+            "WHERE statut = 'confirme' AND id NOT IN ("
+            "SELECT MIN(id) FROM appointments "
+            "WHERE statut = 'confirme' GROUP BY date, heure)"
+        )
+        conn.execute(UNIQUE_APPOINTMENT_INDEX)
         for key, value in DEFAULT_SETTINGS.items():
             conn.execute("INSERT OR IGNORE INTO settings(key, value) VALUES(?, ?)", (key, value))
 
@@ -238,17 +249,16 @@ def add_appointment(nom, telephone, service, date_iso, heure):
     if not slot_valid(date_iso, heure, duree):
         return {"ok": False, "error": "creneau_invalide"}
     with _lock, closing(_connect()) as conn, conn:
-        taken = conn.execute(
-            "SELECT 1 FROM appointments WHERE date = ? AND heure = ? AND statut = 'confirme'",
-            (date_iso, heure),
-        ).fetchone()
-        if taken:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            cur = conn.execute(
+                "INSERT INTO appointments(nom, telephone, service, date, heure) "
+                "VALUES(?, ?, ?, ?, ?)",
+                (nom, telephone, service, date_iso, heure),
+            )
+            appt_id = cur.lastrowid
+        except sqlite3.IntegrityError:
             return {"ok": False, "error": "deja_pris"}
-        cur = conn.execute(
-            "INSERT INTO appointments(nom, telephone, service, date, heure) VALUES(?, ?, ?, ?, ?)",
-            (nom, telephone, service, date_iso, heure),
-        )
-        appt_id = cur.lastrowid
     return {
         "ok": True,
         "appointment": {

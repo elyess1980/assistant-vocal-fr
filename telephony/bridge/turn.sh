@@ -12,5 +12,6 @@ if grep -q '"ended": *true' "$DIR/resp.json"; then
   echo 0
   exit 0
 fi
-sed -n 's/.*"audio" *: *"[^"]*base64,\([^"]*\)".*/\1/p' "$DIR/resp.json" | base64 -d > "$DIR/reply.wav"
+sed -n 's/.*"audio_merged" *: *"\([^"]*\)".*/\1/p' "$DIR/resp.json" \
+    | sed 's/^.*base64,//' | base64 -d > "$DIR/reply.wav"
 [ -s "$DIR/reply.wav" ] && echo 1 || echo 0

@@ -15,6 +15,16 @@
   --shadow: 0 10px 30px rgba(27, 35, 51, 0.08);
 }
 
+[data-theme="dark"] {
+  --bg: #111827;
+  --card: #1f2937;
+  --ink: #eef2ff;
+  --muted: #aeb8ca;
+  --line: #374151;
+  --accent: #263b70;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+}
+
 * { box-sizing: border-box; }
 
 html, body {
@@ -199,6 +209,7 @@ tr:last-child td { border-bottom: 0; }
 .hours-grid { display: grid; grid-template-columns: 110px 1fr; gap: 8px 12px; align-items: center; margin-top: 8px; }
 .hours-grid label { font-weight: 600; text-transform: capitalize; }
 .form-actions { display: flex; align-items: center; gap: 12px; }
+.card-actions { display: flex; align-items: center; gap: 4px; }
 
 .toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
@@ -213,4 +224,20 @@ tr:last-child td { border-bottom: 0; }
   .chat { height: 52vh; }
   .bubble { max-width: 92%; }
   .msg-item { flex-direction: column; }
+}
+
+[data-theme="dark"] .tabs,
+[data-theme="dark"] .composer,
+[data-theme="dark"] .call-head,
+[data-theme="dark"] input,
+[data-theme="dark"] textarea,
+[data-theme="dark"] .btn,
+[data-theme="dark"] .chip {
+  background: var(--card);
+  color: var(--ink);
+}
+[data-theme="dark"] .chat,
+[data-theme="dark"] .bubble.assistant {
+  background: #172033;
+  color: var(--ink);
 }
