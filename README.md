@@ -99,10 +99,10 @@ Mesuré avec `tools/bench.py` sur un vieux PC (Intel Core i3, 2 cœurs, Docker l
 
 | Étape | Durée |
 |---|---|
-| Nouvelle session (accueil + synthèse vocale) | ~7 s |
-| Réponse d'agent (prise de RDV, sans IA) | ~3 s |
-| Question fréquente (horaires, sans IA) | ~1 s |
-| **Boucle vocale complète** (reconnaissance + agent + voix) | **~15 s** |
+| Nouvelle session (accueil + synthèse vocale) | ~2 s |
+| Réponse d'agent (prise de RDV, sans IA) | ~4 s |
+| Question fréquente (horaires, sans IA) | ~2 s |
+| **Boucle vocale complète** (reconnaissance + agent + voix) | **~14 s** |
 | Question libre (IA), après préchauffage | 12–35 s (1ʳᵉ question : 1–2 min sur ce type de PC) |
 
 Pour mesurer sur votre propre machine : `python tools/bench.py` (ajoutez un fichier `.wav` pour mesurer aussi la boucle vocale).
