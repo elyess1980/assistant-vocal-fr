@@ -1,7 +1,15 @@
 # Assistante Vocale FR — standard téléphonique IA 100 % local et gratuit
 
+[![CI](https://github.com/elyess1980/assistant-vocal-fr/actions/workflows/ci.yml/badge.svg)](https://github.com/elyess1980/assistant-vocal-fr/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/release/elyess1980/assistant-vocal-fr)](https://github.com/elyess1980/assistant-vocal-fr/releases)
+[![Licence](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
+
 Une assistante vocale en français qui répond au téléphone (ici via un **appel de test dans le navigateur**) :
 elle comprend la voix, répond avec une voix de synthèse naturelle, prend des **rendez-vous**, enregistre des **messages**, répond aux **questions fréquentes** à partir des informations de l'entreprise, et tout cela **sans aucune API payante** et **sans envoyer vos données sur Internet**.
+
+![Interface web de l'assistante vocale](docs/images/interface.png)
+
+> **English summary** — A fully local, 100 % free (no paid APIs) French voice assistant for small businesses: it answers the phone (browser-based test call), understands speech (faster-whisper), books **appointments**, records **messages** and answers **FAQ** strictly from your own business info (Ollama + Qwen 2.5), and replies with a natural French voice (Piper). Everything runs on your own machine with Docker — no data leaves your computer. Documentation is in French; PRs and issues in English are welcome.
 
 ## Ce qui est utilisé (tout est gratuit et open source)
 
@@ -80,8 +88,36 @@ Navigateur (index.html + app.js)
 ```
 
 - Les réponses de prise de rendez-vous, de messages et de transfert sont **déterministes** (rapides, fiables) ; le modèle de langage n'est utilisé que pour les questions libres (FAQ) et quelques reformulations, avec des garde-fous.
-- La reconnaissance vocale est préchargée au démarrage du serveur.
+- Au démarrage, le serveur précharge tout (reconnaissance vocale, voix de synthèse, modèle de langage) : le badge « IA prête » ne s'affiche qu'une fois le préchauffage terminé.
+- Les réponses longues sont synthétisées **phrase par phrase** et lues à la suite, sans longues pauses.
+- Les questions fréquentes (horaires, adresse, téléphone, tarifs) sont répondues **instantanément, sans modèle de langage** ; les questions libres passent par Ollama.
 - Les données (rendez-vous, messages, appels, paramètres) sont stockées dans un volume Docker `app_data` et survivent aux redémarrages.
+
+### Performances constatées
+
+Mesuré avec `tools/bench.py` sur un vieux PC (Intel Core i3, 2 cœurs, Docker limité à 3 Go de RAM, disque dur) :
+
+| Étape | Durée |
+|---|---|
+| Nouvelle session (accueil + synthèse vocale) | ~7 s |
+| Réponse d'agent (prise de RDV, sans IA) | ~3 s |
+| Question fréquente (horaires, sans IA) | ~1 s |
+| **Boucle vocale complète** (reconnaissance + agent + voix) | **~15 s** |
+| Question libre (IA), après préchauffage | 12–35 s (1ʳᵉ question : 1–2 min sur ce type de PC) |
+
+Pour mesurer sur votre propre machine : `python tools/bench.py` (ajoutez un fichier `.wav` pour mesurer aussi la boucle vocale).
+
+## Développement (tests, lint, CI)
+
+```bash
+pip install -r requirements-dev.txt
+ruff check app tools tests   # lint
+pytest tests/                # tests du parsing français (dates, heures, téléphones, noms, oui/non)
+```
+
+- Les tests couvrent `app/parsing_fr.py` : dates naturelles (« demain », « après-demain », « le 15 janvier », « 15/01 », « dans 3 jours »), heures (« 14h30 », « midi et demi », « 9h et quart »), téléphones, noms, oui/non, ainsi que des garde-fous (un numéro de téléphone ne doit jamais être interprété comme une date).
+- Chaque `git push` lance la CI GitHub Actions (lint + tests) sur Python 3.12.
+- `tools/bench.py` mesure la durée réelle de chaque étape via HTTP.
 
 ### API HTTP
 
@@ -114,10 +150,11 @@ Variables du fichier `.env` (copier `.env.example` en `.env`) :
 - **Erreur « Transcription impossible »** : le modèle Whisper est encore en cours de chargement au démarrage, réessayez après quelques secondes.
 - **Mémoire insuffisante (OOM)** : dans `.env`, mettez `WHISPER_MODEL=tiny` puis `docker compose up -d --build app`.
 - **Premier démarrage très lent** : le chargement des modèles sur un disque dur peut prendre plusieurs minutes ; attendez que le badge en haut de la page passe à « IA prête ».
+- **Les questions libres restent bloquées ou durent plusieurs minutes** : le serveur Ollama peut s'être bloqué après une interruption pendant un chargement. Relancez-le : `docker compose restart ollama`, puis attendez à nouveau le badge « IA prête » (redémarrez aussi l'application : `docker compose restart app`).
 
 ## Limites de cette version
 
-Le canal téléphonique réel (SIP / numéro de téléphone) n'est pas inclus : cette version fournit le **cerveau** (voix → texte → IA → voix) et une interface d'appel de test. Pour brancher un vrai numéro gratuitement, on peut relier ce moteur à un central téléphonique open source comme Asterisk, ou à un service SIP gratuit, sur un serveur (par exemple une instance cloud gratuite).
+Le canal téléphonique réel (SIP / numéro de téléphone) n'est pas encore intégré d'office : cette version fournit le **cerveau** (voix → texte → IA → voix) et une interface d'appel de test. Un **socle d'intégration Asterisk** (configuration + passerelle) est fourni dans le dossier [`telephony/`](telephony/README.md) — il reste expérimental et nécessite un compte SIP chez un fournisseur (voir l'issue #1).
 
 ## Licence
 

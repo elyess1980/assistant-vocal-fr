@@ -71,7 +71,16 @@ function switchTab(name) {
 function clearChat() { $("chat").innerHTML = ""; }
 
 function playAudio(src) {
-  try { const a = new Audio(src); a.play().catch(() => {}); } catch (e) { /* ignore */ }
+  const list = Array.isArray(src) ? src.filter(Boolean) : (src ? [src] : []);
+  if (!list.length) return;
+  let i = 0;
+  const next = () => {
+    if (i >= list.length) return;
+    const a = new Audio(list[i++]);
+    a.onended = next;
+    try { a.play().catch(() => {}); } catch (e) { /* ignore */ }
+  };
+  next();
 }
 
 function addBubble(role, text, opts = {}) {
@@ -122,7 +131,8 @@ function updateMicButton() {
 }
 
 function handleAgentResponse(data) {
-  if (data.reply) addBubble("assistant", data.reply, { audio: data.audio });
+  const parts = (data.audio_parts && data.audio_parts.length) ? data.audio_parts : data.audio;
+  if (data.reply) addBubble("assistant", data.reply, { audio: parts });
   if (data.ended) {
     state.ended = true;
     $("btn-hangup").textContent = "Fermer l'appel";
@@ -146,7 +156,7 @@ async function startCall(exampleText) {
     $("start-panel").classList.add("hidden");
     $("call-panel").classList.remove("hidden");
     $("btn-hangup").textContent = "Raccrocher";
-    addBubble("assistant", res.greeting, { audio: res.audio });
+    addBubble("assistant", res.greeting, { audio: (res.audio_parts && res.audio_parts.length) ? res.audio_parts : res.audio });
     syncComposer();
     $("txt-input").focus();
     if (exampleText) {

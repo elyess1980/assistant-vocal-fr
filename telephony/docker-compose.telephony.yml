@@ -1,0 +1,24 @@
+services:
+  asterisk:
+    image: andrius/asterisk:latest
+    container_name: assistant-vocal-asterisk
+    restart: unless-stopped
+    ports:
+      - "5060:5060/udp"
+      - "10000-10009:10000-10009/udp"
+    volumes:
+      - ./asterisk/pjsip.conf:/etc/asterisk/pjsip.conf:ro
+      - ./asterisk/extensions.conf:/etc/asterisk/extensions.conf:ro
+      - ./asterisk/rtp.conf:/etc/asterisk/rtp.conf:ro
+      - ./bridge:/opt/bridge:ro
+      - asterisk_sounds:/var/lib/asterisk/sounds/assistant
+    networks:
+      - assistantnet
+
+networks:
+  assistantnet:
+    external: true
+    name: assistant-vocal-fr_default
+
+volumes:
+  asterisk_sounds:

@@ -14,6 +14,9 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 
 
+_warm_done = threading.Event()
+
+
 @asynccontextmanager
 async def lifespan(_app):
     db.init_db()
@@ -23,6 +26,9 @@ async def lifespan(_app):
             stt.load()
         except Exception as exc:  # pragma: no cover
             print("Chargement Whisper impossible :", exc)
+        tts.warm()
+        llm.warm()
+        _warm_done.set()
 
     threading.Thread(target=warm, daemon=True).start()
     yield
@@ -66,7 +72,7 @@ def home():
 def health():
     return {
         "ok": True,
-        "llm_ready": llm.model_ready(),
+        "llm_ready": llm.model_ready() and _warm_done.is_set(),
         "model": llm.MODEL,
         "stt_model": stt.MODEL_NAME,
         "stt_ready": stt.is_ready(),
@@ -75,8 +81,13 @@ def health():
 
 @app.post("/api/session")
 def new_session():
-    session, greeting, audio = agent.new_session()
-    return {"session_id": session["id"], "greeting": greeting, "audio": audio}
+    session, greeting, parts = agent.new_session()
+    return {
+        "session_id": session["id"],
+        "greeting": greeting,
+        "audio": parts[0] if parts else None,
+        "audio_parts": parts,
+    }
 
 
 @app.post("/api/chat")

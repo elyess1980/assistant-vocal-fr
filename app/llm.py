@@ -1,4 +1,5 @@
 import os
+import time
 
 import httpx
 
@@ -22,12 +23,27 @@ def model_ready():
     return any(n in candidates or n.split(":")[0] == base for n in names)
 
 
-def chat(messages, max_tokens=140, timeout=90.0):
+def warm(timeout=420.0, attempts=2):
+    """Charge le modele en memoire au demarrage pour eviter le delai du premier appel.
+
+    Le chargement peut prendre plusieurs minutes sur un disque lent : on ne
+    l'interrompt pas trop tot, sinon le serveur Ollama peut rester bloque.
+    """
+    for i in range(attempts):
+        try:
+            chat([{"role": "user", "content": "Bonjour."}], max_tokens=5, timeout=timeout)
+            return True
+        except Exception:
+            time.sleep(5)
+    return False
+
+
+def chat(messages, max_tokens=140, timeout=150.0):
     payload = {
         "model": MODEL,
         "messages": messages,
         "stream": False,
-        "keep_alive": "30m",
+        "keep_alive": "12h",
         "options": {
             "temperature": 0.2,
             "top_p": 0.9,

@@ -130,7 +130,7 @@ def new_session():
     with _sessions_lock:
         SESSIONS[sid] = session
     db.update_call(call_id, session["history"], session["resume"], session["issue"])
-    return session, greeting, tts.synth_data_uri(greeting)
+    return session, greeting, tts.synth_data_uri_parts(greeting)
 
 
 def get_session(sid):
@@ -157,9 +157,11 @@ def _respond(session, reply, action="aucune", issue=None):
     if issue:
         session["issue"] = issue
     db.update_call(session["call_id"], session["history"], session["resume"], session["issue"])
+    audio_parts = tts.synth_data_uri_parts(reply)
     return {
         "reply": reply,
-        "audio": tts.synth_data_uri(reply),
+        "audio": audio_parts[0] if audio_parts else None,
+        "audio_parts": audio_parts,
         "action": action,
         "ended": session["ended"],
         "state": session["state"],
@@ -262,15 +264,12 @@ def _faq(session, text, settings):
     infos = settings.get("informations", "")
     today_fr = pf.date_fr(date.today().isoformat())
     system = (
-        f"Tu es l'assistante vocale de {settings['nom']} ({settings['activite']}), "
-        f"situé à {settings['adresse']}. Téléphone : {settings['telephone']}. "
-        f"Nous sommes le {today_fr}.\n"
-        "Tu réponds en français, à l'oral, en une ou deux phrases courtes et naturelles. "
-        "Réponds uniquement à partir des informations officielles ci-dessous. "
-        "Si l'information ne s'y trouve pas, dis simplement que tu ne l'as pas et propose "
+        f"Assistante vocale de {settings['nom']} ({settings['activite']}), {settings['adresse']}. "
+        f"Téléphone : {settings['telephone']}. Date du jour : {today_fr}.\n"
+        "Réponds en français, à l'oral, en une ou deux phrases courtes. "
+        "Utilise uniquement les informations ci-dessous ; si l'information n'y est pas, dis-le et propose "
         "de prendre un message ou de transférer vers un conseiller. "
-        "N'invente jamais d'horaire, de prix, de nom ni de disponibilité. "
-        "Ne dis pas 'selon les informations'. Ne pose pas plus d'une question à la fin.\n\n"
+        "N'invente jamais d'horaire, de prix, de nom ni de disponibilité.\n"
         "INFORMATIONS OFFICIELLES :\n" + infos
     )
     messages = [{"role": "system", "content": system}]

@@ -17,6 +17,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
+COPY tools ./tools
 
 RUN mkdir -p /app/voices /models/whisper \
     && curl -fsSL -o /app/voices/fr_FR-siwis-medium.onnx \
