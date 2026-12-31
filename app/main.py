@@ -187,7 +187,8 @@ def put_settings(payload: SettingsIn):
 
 def _csv_response(filename, columns, rows):
     output = io.StringIO()
-    writer = csv.DictWriter(output, fieldnames=columns, extrasaction="ignore")
+    # separateur ';' : compatible Excel francais (cf. issue #6)
+    writer = csv.DictWriter(output, fieldnames=columns, delimiter=";", extrasaction="ignore")
     writer.writeheader()
     writer.writerows(rows)
     output.seek(0)

@@ -72,7 +72,7 @@
         <div class="card-head">
           <h2>Rendez-vous</h2>
           <div class="card-actions">
-            <button class="btn btn-ghost" onclick="downloadCsv('/api/appointments/export','rendez-vous.csv').catch(e => toast(e.message,4500)">Exporter CSV</button>
+            <button class="btn btn-ghost" onclick="downloadCsv('/api/appointments/export','rendez-vous.csv').catch(e => toast(e.message,4500))">Exporter CSV</button>
             <button class="btn btn-ghost" onclick="loadAppointments()">Actualiser</button>
           </div>
         </div>
@@ -91,7 +91,7 @@
         <div class="card-head">
           <h2>Messages reçus</h2>
           <div class="card-actions">
-            <button class="btn btn-ghost" onclick="downloadCsv('/api/messages/export','messages.csv').catch(e => toast(e.message,4500)">Exporter CSV</button>
+            <button class="btn btn-ghost" onclick="downloadCsv('/api/messages/export','messages.csv').catch(e => toast(e.message,4500))">Exporter CSV</button>
             <button class="btn btn-ghost" onclick="loadMessages()">Actualiser</button>
           </div>
         </div>
