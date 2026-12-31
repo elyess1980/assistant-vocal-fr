@@ -84,21 +84,15 @@ def _safe_date(y, m, d):
 
 def parse_date(text, today=None):
     today = today or date.today()
+    raw = (text or "").strip()
     t = norm(text)
-    if not t:
+    if not t and not raw:
         return None
 
-    m = re.search(r"\b(\d{1,2})(?:er)?\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\b", t)
-    if m:
-        d = _safe_date(today.year, MOIS[m.group(2)], int(m.group(1)))
-        if d:
-            if d < today:
-                d2 = _safe_date(today.year + 1, MOIS[m.group(2)], int(m.group(1)))
-                if d2:
-                    d = d2
-            return d
-
-    m = re.search(r"\b(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2,4}))?\b", t)
+    # Dates numeriques (15/01, 15.01, 15/01/2027) : sur le texte brut,
+    # car norm() supprime les separateurs. Le "lookahead" final evite de
+    # confondre un numero de telephone (06.12.34.56.78) avec une date.
+    m = re.search(r"\b(\d{1,2})\s*[/.]\s*(\d{1,2})(?!\d)(?:\s*[/.]\s*(\d{2,4}))?(?!\s*[./]\s*\d)", raw)
     if m:
         day, month = int(m.group(1)), int(m.group(2))
         year = today.year
@@ -112,6 +106,16 @@ def parse_date(text, today=None):
             if d2:
                 d = d2
         if d:
+            return d
+
+    m = re.search(r"\b(\d{1,2})(?:er)?\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\b", t)
+    if m:
+        d = _safe_date(today.year, MOIS[m.group(2)], int(m.group(1)))
+        if d:
+            if d < today:
+                d2 = _safe_date(today.year + 1, MOIS[m.group(2)], int(m.group(1)))
+                if d2:
+                    d = d2
             return d
 
     if "apres demain" in t:
@@ -183,23 +187,27 @@ def _extract_time_from(norm_text, start_index, hour):
 
 
 def parse_time(text):
+    raw = (text or "").strip()
     t = norm(text)
     if not t:
         return None
-    if re.search(r"\bmidi et demi\b", t):
-        return "12:30"
-    if re.search(r"\bmidi\b", t):
-        return "12:00"
-    if re.search(r"\bminuit\b", t):
-        return "00:00"
 
-    m = re.search(r"\b(\d{1,2}):(\d{2})\b", t)
+    # Heure numerique avec deux-points (14:30) : sur le texte brut,
+    # car norm() supprime les ":".
+    m = re.search(r"\b(\d{1,2}):(\d{2})\b", raw)
     if m:
         hour, minutes = int(m.group(1)), int(m.group(2))
         if 1 <= hour <= 7:
             hour += 12
         if 0 <= hour <= 23 and 0 <= minutes <= 59:
             return f"{hour:02d}:{minutes:02d}"
+
+    if re.search(r"\bmidi et demie?\b", t):
+        return "12:30"
+    if re.search(r"\bmidi\b", t):
+        return "12:00"
+    if re.search(r"\bminuit\b", t):
+        return "00:00"
 
     m = re.search(r"\b(\d{1,2})\s*h(?:\s*(\d{2}))?\b", t)
     if m:
