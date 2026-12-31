@@ -38,10 +38,17 @@ services:
       - PIPER_VOICE=/app/voices/fr_FR-siwis-medium.onnx
       - DB_PATH=/data/app.db
       - TZ=Europe/Paris
+      - ADMIN_API_KEY=${ADMIN_API_KEY:-}
     volumes:
       - app_data:/data
     depends_on:
       - ollama
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
 volumes:
   ollama_data:

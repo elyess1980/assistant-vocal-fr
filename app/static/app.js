@@ -38,13 +38,49 @@ function toast(msg, ms = 3200) {
 }
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, opts);
+  const headers = new Headers(opts.headers || {});
+  const apiKey = sessionStorage.getItem("adminApiKey");
+  if (apiKey) headers.set("X-API-Key", apiKey);
+  const res = await fetch(path, { ...opts, headers });
+  if (res.status === 401) {
+    const key = window.prompt("Clé d'administration");
+    if (key) {
+      sessionStorage.setItem("adminApiKey", key);
+      headers.set("X-API-Key", key);
+      const retried = await fetch(path, { ...opts, headers });
+      if (!retried.ok) throw new Error(retried.statusText);
+      return retried.json();
+    }
+  }
   if (!res.ok) {
     let detail = res.statusText;
     try { const j = await res.json(); detail = j.detail || detail; } catch (e) { /* ignore */ }
     throw new Error(detail);
   }
   return res.json();
+}
+
+async function downloadCsv(path, filename) {
+  const headers = new Headers();
+  let apiKey = sessionStorage.getItem("adminApiKey");
+  let res;
+  if (apiKey) headers.set("X-API-Key", apiKey);
+  res = await fetch(path, { headers });
+  if (res.status === 401) {
+    const key = window.prompt("Clé d'administration");
+    if (!key) throw new Error("Export annulé");
+    sessionStorage.setItem("adminApiKey", key);
+    headers.set("X-API-Key", key);
+    res = await fetch(path, { headers });
+  }
+  if (!res.ok) throw new Error("Export impossible");
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 function frDate(iso) {
@@ -471,6 +507,18 @@ async function refreshHealth() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  const savedTheme = localStorage.getItem("theme");
+  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const theme = savedTheme || (prefersDark ? "dark" : "light");
+  document.documentElement.dataset.theme = theme;
+  const themeToggle = $("theme-toggle");
+  themeToggle.textContent = theme === "dark" ? "☀️" : "🌙";
+  themeToggle.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("theme", next);
+    themeToggle.textContent = next === "dark" ? "☀️" : "🌙";
+  });
   document.querySelectorAll(".tabs button").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
